@@ -60,7 +60,8 @@ cd one-video
 
 npm run setup            # Install Remotion engine dependencies in template/
 npm link                 # Register global onevideo CLI
-export MANGO_API_KEY=…   # OpenAI-compatible relay key for TTS (and optional image/video generation, look review)
+export MIMO_API_KEY=…    # Xiaomi MiMo API key for narration
+# export MANGO_API_KEY=… # Optional for image/video generation and visual review
 onevideo doctor          # Inspect dependencies and environment health
 ```
 

@@ -1,4 +1,4 @@
-// Chat models behind the same OpenAI-compatible relay as TTS and image generation: a second pair
+// Chat models behind the same OpenAI-compatible relay as image generation: a second pair
 // of eyes for the director (frame review, picking between generated takes). Relay channels come and
 // go, so a call walks `models` in order and takes the first one that answers with content.
 import { readFileSync } from "node:fs";

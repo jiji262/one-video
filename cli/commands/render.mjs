@@ -16,7 +16,7 @@ import { aspectTag, DIMENSIONS, withAspect } from "../lib/timeline/index.mjs";
 import { buildPublishKit, posterTime, stemGroups } from "../lib/publish/kit.mjs";
 import { webRenditions } from "../lib/publish/web.mjs";
 import { toSrt, toVtt } from "../lib/captions/index.mjs";
-import { resolveApiKey, trustedKeyHost } from "../lib/core/http.mjs";
+import { resolveApiKey, missingApiKeyMessage } from "../lib/core/http.mjs";
 import { ttsConfig } from "../lib/voice/tts.mjs";
 import { ensureVariantTimings } from "../lib/voice/variant.mjs";
 import { overlayProbeFrames, probeIssues, saveProbe } from "../lib/review/probe.mjs";
@@ -447,7 +447,7 @@ export async function doctor() {
   try { cfg = loadProject().config; add(true, "project", cfg.name); } catch { add(true, "project", "not inside a project (ok)"); }
   const t = ttsConfig(cfg);
   const key = resolveApiKey(t.keyEnv, t.baseUrl);
-  add(Boolean(key), "tts key", key ? `found via ${key.source}` : trustedKeyHost(t.baseUrl) ? `missing: set ${t.keyEnv}` : `missing: ${new URL(t.baseUrl).host} needs its own keyEnv variable`);
+  add(Boolean(key), "tts key", key ? `found via ${key.source}` : missingApiKeyMessage(t.keyEnv, t.baseUrl));
   add(true, "pexels", process.env.PEXELS_API_KEY ? "PEXELS_API_KEY set" : "optional; unset (NASA/Wikimedia/Openverse/Internet Archive still work)");
   add(existsSync(join(ONEVIDEO_ROOT, "template", "src", "index.ts")), "template", join(ONEVIDEO_ROOT, "template"));
   // Generation and review share the relay key; listing the model order is enough here (no calls).

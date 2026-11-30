@@ -9,6 +9,56 @@ import { encodeWav } from "../cli/lib/audio/wav.mjs";
 import { synthesize } from "../cli/lib/voice/providers.mjs";
 import { ttsConfig } from "../cli/lib/voice/tts.mjs";
 import { compileSceneVisuals } from "../cli/lib/assets/compile.mjs";
+import { requireApiKey, resolveApiKey, viaApiBase } from "../cli/lib/core/http.mjs";
+
+test("narration defaults to the official MiMo endpoint and its dedicated key", () => {
+  const voice = ttsConfig({});
+  assert.equal(viaApiBase(voice.baseUrl), "https://api.xiaomimimo.com/v1");
+  assert.equal(voice.model, "mimo-v2.5-tts");
+  assert.equal(voice.protocol, "chat");
+  assert.equal(voice.keyEnv, "MIMO_API_KEY");
+});
+
+test("MiMo credentials are scoped to the official HTTPS origin", (ctx) => {
+  const saved = process.env;
+  ctx.after(() => { process.env = saved; });
+  process.env = { ...saved, MIMO_API_KEY: "test-mimo", MANGO_API_KEY: "test-relay",
+    ONEVIDEO_KEY_HOSTS: "api.xiaomimimo.com", ONEVIDEO_API_BASE: "https://relay.example/v1" };
+  const t = ttsConfig({});
+  assert.equal(requireApiKey(t.keyEnv, viaApiBase(t.baseUrl)), "test-mimo");
+  assert.equal(resolveApiKey(t.keyEnv, t.baseUrl + "\n"), null);
+  for (const url of ["https://other.example/v1", "http://api.xiaomimimo.com/v1", "https://api.xiaomimimo.com:444/v1"]) {
+    assert.throws(() => requireApiKey(t.keyEnv, url), /MIMO_API_KEY/);
+  }
+  delete process.env.MIMO_API_KEY;
+  assert.throws(() => requireApiKey(t.keyEnv, t.baseUrl), /set MIMO_API_KEY/);
+});
+
+test("explicit relay and custom TTS endpoints keep their credential selection", () => {
+  const relay = ttsConfig({ tts: { baseUrl: "https://api.mangoqwq.com/v1" } });
+  assert.equal(relay.keyEnv, "MANGO_API_KEY");
+  const custom = ttsConfig({ tts: { baseUrl: "https://voice.example/v1", keyEnv: "CUSTOM_TTS_KEY", protocol: "speech" } });
+  assert.equal(custom.keyEnv, "CUSTOM_TTS_KEY");
+  assert.equal(custom.protocol, "speech");
+});
+
+test("existing TTS projects with only a key override keep sending it to the relay", () => {
+  for (const keyEnv of ["MANGO_API_KEY", "PROJECT_RELAY_KEY"]) {
+    const voice = ttsConfig({ tts: { keyEnv } });
+    assert.equal(voice.baseUrl, "https://api.mangoqwq.com/v1");
+    assert.equal(voice.keyEnv, keyEnv);
+  }
+  assert.equal(ttsConfig({ tts: { keyEnv: "MIMO_API_KEY" } }).baseUrl, "https://api.xiaomimimo.com/v1");
+  const explicit = ttsConfig({ tts: { baseUrl: "https://api.xiaomimimo.com/v1", keyEnv: "PROJECT_MIMO_KEY" } });
+  assert.equal(explicit.keyEnv, "PROJECT_MIMO_KEY");
+  assert.equal(explicit.baseUrl, "https://api.xiaomimimo.com/v1");
+});
+
+test("existing speech protocol projects keep their relay endpoint", () => {
+  const voice = ttsConfig({ tts: { protocol: "speech", model: "tts-1", voice: "alloy" } });
+  assert.equal(voice.baseUrl, "https://api.mangoqwq.com/v1");
+  assert.equal(voice.keyEnv, "MANGO_API_KEY");
+});
 
 test("caption placement can change without changing measured narration spans", () => {
   const lines = [{ text: "你好！", start: 0.04, end: 1.2 }];

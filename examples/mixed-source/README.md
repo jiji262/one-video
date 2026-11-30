@@ -4,7 +4,7 @@
 
 两张静帧用场景的 `captionY: { "9:16": 0.36 }` 把竖版旁白字幕的上边缘放在画面高度的 36%，避开靴印和地球。横版仍使用默认字幕位置，字幕时序不变。
 
-在仓库根目录运行一次 `npm run setup`，再进入本目录。需要 FFmpeg、中文字体和为图片生成及旁白配置的 `MANGO_API_KEY`。
+在仓库根目录运行一次 `npm run setup`，再进入本目录。需要 FFmpeg 和中文字体。旁白使用 `MIMO_API_KEY`，图片生成使用 `MANGO_API_KEY`。
 
 ```sh
 node ../../cli/onevideo.mjs assets fetch

@@ -47,4 +47,4 @@
 
 ## 密钥
 
-TTS 和图片生成使用 OpenAI 兼容接口（默认 `https://api.mangoqwq.com/v1`；环境变量 `ONEVIDEO_API_BASE` 可把它换成同一中继的其他入口，例如内网地址）。key 的读取顺序：环境变量 `tts.keyEnv`（默认 `MANGO_API_KEY`），然后是本机 provider 配置（仅当显式导出 `ONEVIDEO_ZCODE_PROVIDER=1` 时读取 `~/.zcode`）。脚本从不打印 key；`onevideo doctor` 只显示它来自哪里。
+配音默认直连小米官方 `https://api.xiaomimimo.com/v1`。将普通 API Key 导出为 `MIMO_API_KEY`，运行 `onevideo doctor` 可检查凭证是否存在。需要其他配音服务时，在项目的 `onevideo.json` 中设置 `tts.baseUrl` 和 `tts.keyEnv`。图片生成等 Mango 中继请求使用 `MANGO_API_KEY`，可用 `ONEVIDEO_API_BASE` 指定中继入口。

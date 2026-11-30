@@ -123,8 +123,8 @@ test("ensureVariantTimings derives the variant's timings from fresh main ones wi
   writeFileSync(paths.script, JSON.stringify(script));
   writeFileSync(join(root, "plan", "timings.json"), JSON.stringify(mainTimings()));
   const project = { root, aspect: "9:16", config: tall, paths, main: { config: main, timings: join(root, "plan", "timings.json") } };
-  const saved = process.env.MANGO_API_KEY;
-  delete process.env.MANGO_API_KEY;
+  const saved = process.env.MIMO_API_KEY;
+  delete process.env.MIMO_API_KEY;
   try {
     const out = await ensureVariantTimings(project);
     assert.equal(out.derivedFrom, "plan/timings.json");
@@ -133,6 +133,6 @@ test("ensureVariantTimings derives the variant's timings from fresh main ones wi
     // Fresh derived timings are kept while the audio is still not cached.
     assert.deepEqual(await ensureVariantTimings(project), out);
   } finally {
-    if (saved !== undefined) process.env.MANGO_API_KEY = saved;
+    if (saved !== undefined) process.env.MIMO_API_KEY = saved;
   }
 });

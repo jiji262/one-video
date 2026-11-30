@@ -8,9 +8,18 @@ import { UserError } from "./project.mjs";
 
 const UA = "OneVideo/0.1 (+https://github.com/dengyie/OneVideo)";
 
-// The relay every default endpoint (TTS, LLM, image, video) talks to. ONEVIDEO_API_BASE points them
-// all at another gateway of the same relay (a private network address, say): a URL under the
-// public base is rewritten to it, and that gateway's host replaces the public one as trusted.
+const MIMO_ORIGIN = "https://api.xiaomimimo.com";
+export const MIMO_API_BASE = `${MIMO_ORIGIN}/v1`;
+export const MIMO_KEY_ENV = "MIMO_API_KEY";
+function httpUrl(value) {
+  if (typeof value !== "string" || /[\p{Cc}\\]/u.test(value) || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return url.protocol === "https:" || url.protocol === "http:" ? url : null;
+}
+
+export const isMimoApi = (url) => httpUrl(url)?.origin === MIMO_ORIGIN;
+
+// ONEVIDEO_API_BASE 只改写 Mango 中继请求。
 export const PUBLIC_API_BASE = "https://api.mangoqwq.com/v1";
 export const apiBase = () => (process.env.ONEVIDEO_API_BASE || PUBLIC_API_BASE).replace(/\/$/, "");
 export const viaApiBase = (url) => (typeof url === "string" && url.startsWith(PUBLIC_API_BASE) ? apiBase() + url.slice(PUBLIC_API_BASE.length) : url);
@@ -34,6 +43,10 @@ export function trustedKeyHost(baseUrl) {
 // (trusted hosts only, and only when ONEVIDEO_ZCODE_PROVIDER=1 is explicitly exported).
 // The key is never printed; callers only learn where it came from.
 export function resolveApiKey(envName, baseUrl) {
+  if (envName === MIMO_KEY_ENV) {
+    const key = isMimoApi(baseUrl) && process.env[envName];
+    return key ? { key, source: `env ${envName}` } : null;
+  }
   const trusted = trustedKeyHost(baseUrl);
   const names = trusted ? [envName, ...SHARED_KEY_ENVS] : [envName].filter((n) => n && !SHARED_KEY_ENVS.includes(n));
   for (const name of names.filter(Boolean)) {
@@ -51,14 +64,21 @@ export function resolveApiKey(envName, baseUrl) {
   return null;
 }
 
+export function missingApiKeyMessage(envName, baseUrl) {
+  if (envName === MIMO_KEY_ENV) {
+    return isMimoApi(baseUrl) ? `no API key: set ${envName}` : `${envName} is only for ${MIMO_ORIGIN}; configure a dedicated keyEnv for this endpoint`;
+  }
+  if (!trustedKeyHost(baseUrl) && SHARED_KEY_ENVS.includes(envName)) {
+    const host = (() => { try { return new URL(baseUrl).host; } catch { return String(baseUrl); } })();
+    return `no API key for ${host}: set keyEnv to a dedicated variable, or add the host to ONEVIDEO_KEY_HOSTS`;
+  }
+  return `no API key: set ${envName ?? "MANGO_API_KEY"}${trustedKeyHost(baseUrl) ? " (or ONEVIDEO_API_KEY)" : ""}`;
+}
+
 export function requireApiKey(envName, baseUrl) {
   const k = resolveApiKey(envName, baseUrl);
   if (k) return k.key;
-  if (!trustedKeyHost(baseUrl)) {
-    const host = (() => { try { return new URL(baseUrl).host; } catch { return String(baseUrl); } })();
-    throw new UserError(`no API key for ${host}: shared keys only go to ${defaultKeyHosts().join(", ")}; set keyEnv to a dedicated variable (not ${SHARED_KEY_ENVS.join("/")}) and export it, or add the host to ONEVIDEO_KEY_HOSTS`);
-  }
-  throw new UserError(`no API key: set ${envName ?? "MANGO_API_KEY"} (or ONEVIDEO_API_KEY)`);
+  throw new UserError(missingApiKeyMessage(envName, baseUrl));
 }
 
 const quote = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -79,6 +99,11 @@ function runCurl(config, timeoutSec = 180) {
 // JSON payloads travel in the config as a quoted data-binary value.
 export async function request(url, { method = "GET", headers = {}, json, key, timeoutSec, retries = 3, accept } = {}) {
   url = viaApiBase(url);
+  if (key) {
+    const endpoint = httpUrl(url);
+    if (!endpoint) throw new UserError("invalid API endpoint URL");
+    url = endpoint.href;
+  }
   const lines = [`url = ${quote(url)}`, `request = ${quote(method)}`, `user-agent = ${quote(UA)}`, "location"];
   if (key) lines.push(`header = ${quote(`Authorization: Bearer ${key}`)}`);
   if (accept) lines.push(`header = ${quote(`Accept: ${accept}`)}`);

@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { requireApiKey, pool } from "../core/http.mjs";
+import { MIMO_API_BASE, MIMO_KEY_ENV, PUBLIC_API_BASE, isMimoApi, requireApiKey, pool } from "../core/http.mjs";
 import { readWav, toMono, trimSilence, shortenPauses, concatWithGaps, findPauses, timeStretch, writeWav } from "../audio/wav.mjs";
 import { speakable, spokenLength } from "../core/text.mjs";
 import { sceneLines } from "../captions/lines.mjs";
@@ -18,12 +18,12 @@ import { synthesize, TtsUnavailable } from "./providers.mjs";
 export { chatRequest } from "./providers.mjs";
 
 export const TTS_DEFAULTS = {
-  baseUrl: "https://api.mangoqwq.com/v1",
+  baseUrl: MIMO_API_BASE,
   model: "mimo-v2.5-tts",
   voice: "mimo_default",
   protocol: "chat",
   unit: "scene",
-  keyEnv: "MANGO_API_KEY",
+  keyEnv: MIMO_KEY_ENV,
   sampleRate: 24000,
   concurrency: 3,
   pause: { sentence: 0.32, clause: 0.16 },
@@ -65,7 +65,12 @@ export function autoTempo(rates, [lo, hi] = BAND) {
 const sha = (...parts) => createHash("sha1").update(parts.join("\u0001")).digest("hex").slice(0, 12);
 
 export function ttsConfig(config) {
-  const t = { ...TTS_DEFAULTS, ...(config.tts ?? {}) };
+  const overrides = config.tts ?? {};
+  // 老项目可能只指定中继的密钥变量或 /audio/speech 协议。
+  const legacyRelay = overrides.keyEnv ? overrides.keyEnv !== MIMO_KEY_ENV : overrides.protocol === "speech";
+  const baseUrl = overrides.baseUrl ?? (legacyRelay ? PUBLIC_API_BASE : TTS_DEFAULTS.baseUrl);
+  const keyEnv = overrides.keyEnv ?? (isMimoApi(baseUrl) ? TTS_DEFAULTS.keyEnv : "MANGO_API_KEY");
+  const t = { ...TTS_DEFAULTS, ...overrides, baseUrl, keyEnv };
   t.pause = { ...TTS_DEFAULTS.pause, ...(config.tts?.pause ?? {}) };
   if (t.fallbackVoice !== undefined && (!(t.design || t.ref) || typeof t.fallbackVoice !== "string" || !t.fallbackVoice.trim())) {
     throw new UserError("tts.fallbackVoice: set a nonempty stock voice name with tts.design or tts.ref");
